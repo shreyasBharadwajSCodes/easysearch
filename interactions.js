@@ -1,5 +1,6 @@
 // Used by extension pages and the isolated content script on regular websites.
 function placeMenu(menu,rect){
+ if(!menu||!rect)return;
  const gap=5;
  menu.style.position='fixed';menu.style.right='auto';
  menu.style.maxHeight=Math.max(80,innerHeight-12)+'px';menu.style.overflowY='auto';
@@ -7,7 +8,7 @@ function placeMenu(menu,rect){
  menu.style.top=(rect.bottom+gap+menu.offsetHeight<=innerHeight?rect.bottom+gap:Math.max(4,rect.top-gap-menu.offsetHeight))+'px';
 }
 function selectedPassage(event){
- const field=event.composedPath().find(el=>el.matches?.('input,textarea'));
+ const field=event?.composedPath().find(el=>el.matches?.('input,textarea'));
  if(field){
   if(field.type==='password')return '';
   if(typeof field.selectionStart==='number')return field.value.slice(field.selectionStart,field.selectionEnd).trim();
@@ -16,9 +17,11 @@ function selectedPassage(event){
 }
 function installResearchActions(){
  let config={llmKey:'Shift+L',searchKey:'Shift+B'},savedPrompts=[];
- chrome.storage.local.get('savedPrompts').then(v=>{savedPrompts=v.savedPrompts||[]});
- chrome.storage.local.get('config').then(v=>Object.assign(config,v.config));
- chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'){if(changes.config)Object.assign(config,changes.config.newValue);if(changes.savedPrompts)savedPrompts=changes.savedPrompts.newValue||[]}});
+ const updatePrompts=value=>{savedPrompts=Array.isArray(value)?value:[]};
+ chrome.storage.local.get(['savedPrompts','config']).then(v=>{
+  updatePrompts(v.savedPrompts);Object.assign(config,v.config);
+ }).catch(err=>console.error('EasySearch settings:',err));
+ chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'){if(changes.config)Object.assign(config,changes.config.newValue);if(changes.savedPrompts)updatePrompts(changes.savedPrompts.newValue)}});
  async function send(op,args){
   const r=await chrome.runtime.sendMessage({op,...args});if(r?.error)throw Error(r.error);
  }
@@ -51,7 +54,7 @@ function installResearchActions(){
     const text=message||value;
     await send('appendCapture',{...target,text,label:document.title});
     const receipt=document.createElement('button');receipt.textContent='Added · View';
-    receipt.onclick=()=>send('library',{page:'Graph',topic:target.note}).then(dismiss);
+    receipt.onclick=()=>send('library',{page:'Graph',topic:target.note}).then(dismiss,err=>{receipt.textContent=err.message});
     ui.replaceChildren(receipt);
    },ui);
   }).catch(()=>{});
@@ -83,7 +86,7 @@ function installResearchActions(){
   const text=e.ctrlKey?chatMessage(e,config):'';
   if(text)send('chatClip',{text}).catch(err=>console.error('EasySearch copy:',err));
   else if(youtubeLink(location.href)){
-   const button=e.target.closest?.('button,[role=button]');
+   const button=e.target?.closest?.('button,[role=button]');
    if(/\bcopy\b/i.test(button?.getAttribute('aria-label')||button?.textContent||'')){
     const link=[...document.querySelectorAll('input[readonly],#share-url')].map(el=>youtubeLink(el.value)).find(Boolean);
     if(!link&&!e.ctrlKey)return;
@@ -92,11 +95,15 @@ function installResearchActions(){
   }
  },true);
  window.addEventListener('keydown',e=>{
-  if(typeof e.key!=='string'||!e.key)return;
-  if(e.key==='Escape'&&bubble){e.stopImmediatePropagation();dismiss();return}
-  const chord=[e.ctrlKey&&'CTRL',e.altKey&&'ALT',e.shiftKey&&'SHIFT',e.metaKey&&'META',e.key.toUpperCase()].filter(Boolean).join('+');
-  const kind=['llm','search'].find(k=>config[k+'Key']?.toUpperCase()===chord);
-  const prompt=savedPrompts.find(p=>p.shortcut===chord);
+  const key=e?.key;
+  if(typeof key!=='string'||!key)return;
+  if(key==='Escape'&&bubble){e.stopImmediatePropagation();dismiss();return}
+  const chord=[e.ctrlKey&&'CTRL',e.altKey&&'ALT',e.shiftKey&&'SHIFT',e.metaKey&&'META',key.toUpperCase()].filter(Boolean).join('+');
+  const kind=['llm','search'].find(k=>{
+   const shortcut=config[k+'Key'];
+   return typeof shortcut==='string'&&shortcut.toUpperCase()===chord;
+  });
+  const prompt=savedPrompts.find(p=>p?.shortcut===chord);
   if((!kind&&!prompt)||e.repeat||e.isComposing||document.activeElement?.localName==='easysearch-workspace')return;
   if(e.composedPath().some(el=>el.matches?.('textarea,input,select,[data-recording],[contenteditable]:not([contenteditable=false])')))return;
   if(prompt){
@@ -104,7 +111,7 @@ function installResearchActions(){
   }
   const text=selectedPassage(e);
   e.preventDefault();e.stopImmediatePropagation();
-  if(text&&kind==='llm')navigator.clipboard?.writeText(text).catch(()=>{});
+  if(text&&kind==='llm')navigator.clipboard?.writeText?.(text).catch(()=>{});
   send('shortcut',{kind,text}).catch(err=>console.error('EasySearch shortcut:',err));
  },true);
 }
@@ -114,15 +121,15 @@ installResearchActions();
 // own Copy button still writes to the system clipboard.
 function chatMessage(event,config){
  const builtIn=['chatgpt.com','claude.ai','gemini.google.com'];
- const configured=(config.providers||[]).some(p=>{
-  if(p.kind!=='llm')return false;
+ const configured=Array.isArray(config?.providers)&&config.providers.some(p=>{
+  if(p?.kind!=='llm')return false;
   try{return new URL(p.url).origin===location.origin}catch{return false}
  });
  if(!builtIn.includes(location.hostname)&&!configured)return '';
  const target=event.composedPath().find(el=>el.matches?.('button,[role=button]'));
- const label=[target?.getAttribute('aria-label'),target?.title,target?.dataset.testid,target?.textContent].filter(Boolean).join(' ');
+ const label=[target?.getAttribute('aria-label'),target?.title,target?.dataset?.testid,target?.textContent].filter(Boolean).join(' ');
  if(event.type==='click'&&!/\bcopy\b/i.test(label))return '';
- let node=event.target.closest?.('[data-message-author-role],model-response,[data-is-streaming],[data-testid^="conversation-turn"],article');
+ let node=event.target?.closest?.('[data-message-author-role],model-response,[data-is-streaming],[data-testid^="conversation-turn"],article');
  if(!node&&target){
   for(let parent=target.parentElement;parent&&parent!==document.body;parent=parent.parentElement){
    if(parent.querySelector('[data-message-author-role],model-response,[data-is-streaming],.prose')){node=parent;break}
@@ -134,20 +141,21 @@ function chatMessage(event,config){
 
 // Capture destination chooser shared by web captures and the PDF reader.
 function captureChoices(targets,append,host=document.body,refresh){
- if(!targets?.topics?.length)return null;
+ if(!Array.isArray(targets?.topics)||!targets.topics.length)return null;
  const wrapper=document.createElement('div');wrapper.className='capture-destination';
  const select=document.createElement('select');select.setAttribute('aria-label','Note to append to');
  const button=document.createElement('button');button.type='button';
  function render(){
   select.replaceChildren();
   for(const topic of targets.topics){
+   if(!topic?.id)continue;
    const option=document.createElement('option');option.value=topic.id;option.textContent=topic.path;select.append(option);
   }
   select.hidden=targets.topics.length<2;
   update();
  }
  const update=()=>{
-  const topic=targets.topics.find(topic=>topic.id===select.value);
+  const topic=targets.topics.find(topic=>topic?.id===select.value);
   button.disabled=!topic;button.textContent=topic?'Append to “'+topic.title+'”':'No matching notes. Create a new note instead.';
  };
  select.onchange=update;wrapper.append(select,button);host.append(wrapper);render();
@@ -158,7 +166,7 @@ function captureChoices(targets,append,host=document.body,refresh){
   catch(error){
    button.disabled=false;button.textContent=error.message;
    if(refresh&&/destination changed/i.test(error.message)){
-    try{const fresh=await refresh();if(fresh){targets=fresh;render();(select.hidden?button:select).focus()}}catch{}
+    try{const fresh=await refresh();if(Array.isArray(fresh?.topics)){targets=fresh;render();(select.hidden?button:select).focus()}}catch{}
    }
   }
  };

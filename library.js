@@ -44,12 +44,13 @@ async function prompts(){
   dialog.querySelector('.clear').onclick=()=>{shortcut='';recording=false;show()};
   dialog.querySelector('.cancel').onclick=()=>dialog.close();
   dialog.addEventListener('keydown',e=>{
-   if(!recording)return;
-   if(e.key==='Escape'){e.preventDefault();recording=false;show();return}
-   if(!/^[a-z0-9]$/i.test(e.key))return;
+   const key=e?.key;
+   if(!recording||typeof key!=='string')return;
+   if(key==='Escape'){e.preventDefault();recording=false;show();return}
+   if(!/^[a-z0-9]$/i.test(key))return;
    e.preventDefault();e.stopPropagation();
    const mods=[e.ctrlKey&&'CTRL',e.altKey&&'ALT',e.shiftKey&&'SHIFT',e.metaKey&&'META'].filter(Boolean);
-   if(mods.length){shortcut=[...mods,e.key.toUpperCase()].join('+');recording=false;show()}
+   if(mods.length){shortcut=[...mods,key.toUpperCase()].join('+');recording=false;show()}
   });
   form.onsubmit=async e=>{
    e.preventDefault();
@@ -88,11 +89,12 @@ function settings(){
   if(mode){recording=mode;form.dataset.recording='';e.target.textContent='Press shortcut…';e.target.focus()}
  });
  form.addEventListener('keydown',e=>{
-  if(!recording)return;
-  if(e.key==='Escape'){e.preventDefault();delete form.dataset.recording;recording=null;defaults();return}
+  const key=e?.key;
+  if(!recording||typeof key!=='string')return;
+  if(key==='Escape'){e.preventDefault();delete form.dataset.recording;recording=null;defaults();return}
   const mods=[e.ctrlKey&&'CTRL',e.altKey&&'ALT',e.shiftKey&&'SHIFT',e.metaKey&&'META'].filter(Boolean);
-  if(!mods.length||!/^\w$/i.test(e.key))return;
-  e.preventDefault();cfg[recording+'Key']=[...mods,e.key.toUpperCase()].join('+');recording=null;delete form.dataset.recording;defaults();
+  if(!mods.length||!/^\w$/i.test(key))return;
+  e.preventDefault();cfg[recording+'Key']=[...mods,key.toUpperCase()].join('+');recording=null;delete form.dataset.recording;defaults();
  });
  form.onsubmit=async e=>{e.preventDefault();try{await req('settings',{config:{providers:read(),...Object.fromEntries(new FormData(form))}});form.querySelector('.settings-error').textContent='';notice('Settings saved')}catch(err){form.querySelector('.settings-error').textContent=err.message}};
 }
