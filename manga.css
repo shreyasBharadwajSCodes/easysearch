@@ -68,3 +68,10 @@ html[data-theme-loading] body{visibility:hidden}
 }
 
 .graph-sidebar-toggle{gap:5px;flex:none;color:var(--es-accent);background:transparent}
+
+@media screen{
+ .extension-update{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;width:fit-content;max-width:100%;margin:0 0 12px;padding:7px 10px;border:1px solid var(--es-line);border-inline-start:3px solid var(--es-accent);border-radius:5px;background:var(--es-surface);color:var(--es-ink);font-size:.9rem}
+ .extension-update[hidden]{display:none}
+ .extension-update button{padding:3px 8px}
+}
+@media print{.extension-update{display:none}}

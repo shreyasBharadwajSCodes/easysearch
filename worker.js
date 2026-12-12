@@ -1,6 +1,29 @@
 importScripts('video-links.js','live-tabs.js','images.js','research.js','sessions.js');
 const home=chrome.runtime.getURL('index.html');
 const pdfPage=chrome.runtime.getURL('pdf.html');
+const extensionVersion=chrome.runtime.getManifest().version;
+const updatePages=['index.html','library.html','pdf.html','pdf-panel.html'].map(path=>chrome.runtime.getURL(path));
+const isUpdatePage=url=>updatePages.includes(url?.split(/[?#]/,1)[0]);
+async function readExtensionUpdate(){
+ const {extensionUpdate}=await chrome.storage.local.get('extensionUpdate');
+ return extensionUpdate?.forVersion===extensionVersion?extensionUpdate:null;
+}
+async function syncUpdateBadge(){
+ const update=await readExtensionUpdate();
+ const pending=update&&update.version!==extensionVersion;
+ await Promise.all([
+  chrome.action.setBadgeText({text:pending?'UP':update?'NEW':''}),
+  chrome.action.setBadgeBackgroundColor({color:'#a21caf'}),
+  chrome.action.setTitle({title:pending?'EasySearch update available':update?'EasySearch updated to '+extensionVersion:'Open EasySearch'})
+ ]);
+}
+chrome.runtime.onUpdateAvailable.addListener(({version})=>{
+ serial(()=>chrome.storage.local.set({extensionUpdate:{version,forVersion:extensionVersion}})).catch(console.error);
+});
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area==='local'&&changes.extensionUpdate)syncUpdateBadge().catch(console.error);
+});
+chrome.runtime.onStartup.addListener(()=>syncUpdateBadge().catch(console.error));
 const web=url=>/^https?:\/\//i.test(url||'');
 const key=id=>'workspace:'+id;
 const google=q=>'https://www.google.com/search?udm=14&q='+encodeURIComponent(q);
@@ -489,6 +512,19 @@ await cleanAssets(old,sessions);break;
  return {theme:(await chrome.storage.local.get('theme')).theme||'dark',tabs:await openPages(s.id,tab.windowId),config:cfg,current,s,sessions:sessions.map(({id,name})=>({id,name})),home:url===home};
 }
 chrome.runtime.onMessage.addListener((m,sender,reply)=>{
+ if(m.op==='applyExtensionUpdate'||m.op==='dismissExtensionUpdate'){
+  if(!isUpdatePage(sender.url))return;
+  const applying=m.op==='applyExtensionUpdate';
+  serial(async()=>{
+   const update=await readExtensionUpdate();
+   if(!applying){
+    if(update?.version===extensionVersion)await chrome.storage.local.remove('extensionUpdate');
+    return;
+   }
+   if(!update||update.version===extensionVersion||update.version!==m.version)throw Error('This update is no longer pending.');
+  }).then(()=>{reply({ok:true});if(applying)chrome.runtime.reload()},e=>reply({error:e.message}));
+  return true;
+ }
  if(m.op==='capturePanelPDF'&&sender.url===chrome.runtime.getURL('pdf-panel.html')){
   serial(async()=>{
    const tab=await chrome.tabs.get(m.tabId);
@@ -511,6 +547,12 @@ chrome.webRequest.onHeadersReceived.addListener(details=>{
 },{urls:['http://*/*','https://*/*'],types:['main_frame']},['responseHeaders']);
 chrome.action.onClicked.addListener(async tab=>{
  const src=tab.url||'';
+ if(!isUpdatePage(src)&&await readExtensionUpdate()){
+  const existing=(await chrome.tabs.query({windowId:tab.windowId})).find(candidate=>candidate.url===home);
+  if(existing)await chrome.tabs.update(existing.id,{active:true});
+  else await chrome.tabs.create({windowId:tab.windowId,url:home});
+  return;
+ }
  if(/^(https?|file):/.test(src)){
   const named=/\.pdf$/i.test(new URL(src).pathname);
   if(named||(await chrome.storage.session.get(pdfKey(tab.id)))[pdfKey(tab.id)]===src.split('#')[0]){
@@ -565,7 +607,9 @@ chrome.tabs.onUpdated.addListener((id,info,tab)=>{
 });
 
 
-chrome.runtime.onInstalled.addListener(()=>{
+chrome.runtime.onInstalled.addListener(({reason,previousVersion})=>{
+ if(reason==='update'&&previousVersion&&previousVersion!==extensionVersion)
+  serial(()=>chrome.storage.local.set({extensionUpdate:{version:extensionVersion,forVersion:extensionVersion}})).catch(console.error);
  chrome.contextMenus.removeAll(()=>{
   for(const [id,title] of [['tree','Add to EasySearch learning graph'],['clipboard','Save to EasySearch saved items'],['append','Append to an EasySearch note…']]){
    chrome.contextMenus.create({id,title,contexts:['page','selection','link','image','video','audio','frame']});
