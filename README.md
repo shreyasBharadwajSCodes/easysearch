@@ -1,5 +1,4 @@
-<<<<<<< HEAD
-# EasySearch
+ EasySearch
 
 EasySearch is a Chrome extension for searching the web and keeping research on your device. Search with Google’s Web filter, save passages and PDF captures to a topic, and find them later in your graph or saved items. Everyday searching needs no Gemini or other LLM API call. When you want AI help, open your chosen assistant with a reusable prompt and review it before sending.
 
@@ -19,4 +18,4 @@ Fork the repository, make your change on a branch, test it in an unpacked instal
 =======
 # easysearch
 Making browser searching and noting an easy process
->>>>>>> origin/main
+
