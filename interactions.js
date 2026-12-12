@@ -91,7 +91,8 @@ function installResearchActions(){
    }
   }
  },true);
-  window.addEventListener('keydown',e=>{
+ window.addEventListener('keydown',e=>{
+  if(typeof e.key!=='string'||!e.key)return;
   if(e.key==='Escape'&&bubble){e.stopImmediatePropagation();dismiss();return}
   const chord=[e.ctrlKey&&'CTRL',e.altKey&&'ALT',e.shiftKey&&'SHIFT',e.metaKey&&'META',e.key.toUpperCase()].filter(Boolean).join('+');
   const kind=['llm','search'].find(k=>config[k+'Key']?.toUpperCase()===chord);
