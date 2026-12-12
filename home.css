@@ -1,0 +1,11 @@
+*{box-sizing:border-box}
+html{background:var(--es-bg);color:var(--es-ink);font:15px system-ui}
+body{margin:0}
+main{min-height:calc(100dvh - 42px);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+h1{font-size:clamp(23px,3vw,38px);text-align:center}
+form{width:min(530px,100%);display:flex;padding:6px;background:var(--es-surface);border:1px solid var(--es-line)}
+input{background:transparent;border:0;color:inherit;padding:10px;min-width:0;flex:1;font:inherit}
+button{background:var(--es-accent);color:var(--es-bg);border:1px solid var(--es-ink);padding:8px 13px;cursor:pointer;font:inherit}
+.providers{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.providers button{font-size:13px;background:var(--es-raised);color:var(--es-ink);border-bottom:2px solid var(--es-c1)}
+.providers button+button{border-bottom-color:var(--es-c3)}

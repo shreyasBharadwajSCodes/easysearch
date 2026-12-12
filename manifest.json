@@ -1,0 +1,62 @@
+{
+  "manifest_version": 3,
+  "name": "EasySearch",
+  "version": "0.14.3",
+  "description": "Live research subtabs with a learning tree, image and text clipboard, and session history.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "tabs",
+    "clipboardWrite",
+    "sidePanel",
+    "webRequest",
+    "tabGroups",
+    "contextMenus",
+    "downloads"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*",
+    "file:///*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Open EasySearch",
+    "default_icon": {
+      "16": "search-16.png",
+      "32": "search-32.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "video-links.js",
+        "interactions.js",
+        "appearance.js",
+        "page-layout.js",
+        "topic-attachments.js",
+        "rich-note.js",
+        "workspace.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "side_panel": {
+    "default_path": "pdf-panel.html"
+  },
+  "icons": {
+    "16": "search-16.png",
+    "32": "search-32.png",
+    "48": "search-48.png",
+    "128": "search-128.png"
+  }
+}
