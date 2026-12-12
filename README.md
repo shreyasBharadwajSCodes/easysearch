@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # EasySearch
 
 EasySearch is a Chrome extension for searching the web and keeping research on your device. Search with Google’s Web filter, save passages and PDF captures to a topic, and find them later in your graph or saved items. Everyday searching needs no Gemini or other LLM API call. When you want AI help, open your chosen assistant with a reusable prompt and review it before sending.
@@ -15,3 +16,7 @@ Maintainers publish updates by increasing the version in `manifest.json` and upl
 ## Contribute
 
 Fork the repository, make your change on a branch, test it in an unpacked installation, and open a pull request describing what you changed and how you tested it. EasySearch is [MIT licensed](LICENSE). Bundled PDF.js and its resources retain their [upstream license](vendor/pdfjs/LICENSE) and accompanying notices.
+=======
+# easysearch
+Making browser searching and noting an easy process
+>>>>>>> origin/main
