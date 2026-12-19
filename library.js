@@ -4,7 +4,13 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const btn=(a,label,id='',cls='')=>'<button type="button" data-a="'+a+'" data-id="'+esc(id)+'" class="'+cls+'">'+esc(label)+'</button>';
 const opt=(id,label,selected)=>'<option value="'+esc(id)+'" '+(id===selected?'selected':'')+'>'+esc(label)+'</option>';
 async function req(op,args={}){const r=await chrome.runtime.sendMessage({op,...args});if(r?.error||!r?.state)throw Error(r?.error||'Open this page from the research workspace.');return r.state}
-function notice(text){document.querySelector('output').textContent=text}
+let noticeTimer;
+function notice(text,duration){
+ const output=document.querySelector('body > output');
+ clearTimeout(noticeTimer);
+ output.textContent=text;
+ if(duration)noticeTimer=setTimeout(()=>{output.textContent=''},duration);
+}
 let state=await req('state'),urls=[],generation=0,clipboardMenu,menuTrigger;
 drawSearchLogo();
 const pages=['Graph','Context','Prompts','Settings'];
@@ -13,7 +19,6 @@ document.querySelector('h1').textContent=page==='Graph'?'Learning graph':page===
 document.title=document.querySelector('h1').textContent+' · EasySearch';
 async function prompts(){
  const {savedPrompts=[]}=await chrome.storage.local.get('savedPrompts');
- const assistant=state.config.providers.find(p=>p.id===state.config.llm)?.name||'Assistant';
  body.innerHTML='<div class="tools"><label>Search prompts <input id="prompt-filter" type="search"></label><button id="prompt-new">New prompt</button></div><div id="prompt-list"></div>';
  const filter=body.querySelector('#prompt-filter'),list=body.querySelector('#prompt-list');
  function render(){
@@ -23,9 +28,8 @@ async function prompts(){
   for(const prompt of matches){
    const item=document.createElement('article');
    item.innerHTML='<h3>'+esc(prompt.name)+'</h3><p>'+esc(prompt.body)+'</p><small>'+esc(prompt.shortcut||'')+'</small><div class="row">'+
-    ['Use in '+assistant,'Copy prompt','Edit','Delete'].map(label=>'<button type="button">'+esc(label)+'</button>').join('')+'</div>';
-   const [use,copy,edit,remove]=item.querySelectorAll('button');
-   use.onclick=()=>req('usePrompt',{id:prompt.id}).catch(e=>notice(e.message));
+    ['Copy prompt','Edit','Delete'].map(label=>'<button type="button">'+esc(label)+'</button>').join('')+'</div>';
+   const [copy,edit,remove]=item.querySelectorAll('button');
    copy.onclick=()=>navigator.clipboard.writeText(prompt.body).then(()=>notice('Prompt copied'),e=>notice(e.message));
    edit.onclick=()=>editor(prompt);
    remove.onclick=async()=>{if(!confirm('Delete “'+prompt.name+'”?'))return;try{await req('deletePrompt',{id:prompt.id});prompts()}catch(e){notice(e.message)}};
@@ -54,8 +58,20 @@ async function prompts(){
   });
   form.onsubmit=async e=>{
    e.preventDefault();
-   try{await req('savePrompt',{id:prompt.id,name:form.elements.name.value,body:form.elements.body.value,shortcut});dialog.close();await prompts()}
-   catch(error){dialog.querySelector('.prompt-error').textContent=error.message}
+   const body=form.elements.body.value;
+   const registered=shortcut&&shortcut!==prompt.shortcut;
+   try{await req('savePrompt',{id:prompt.id,name:form.elements.name.value,body,shortcut})}
+   catch(error){dialog.querySelector('.prompt-error').textContent=error.message;return}
+   dialog.close();
+   if(registered){
+    try{
+     await navigator.clipboard.writeText(body);
+     notice('Prompt copied to clipboard',4000);
+    }catch{
+     notice('Shortcut saved. Use Copy prompt to copy it to the clipboard.',6000);
+    }
+   }
+   await prompts().catch(error=>notice(error.message));
   };
   show();
  }
